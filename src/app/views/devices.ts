@@ -78,9 +78,16 @@ export function devicesView(input: { devices: readonly DeviceRecord[]; online: r
   }
 }
 
-/** Reads one published page into the shape the panel draws. */
+/**
+ * Reads one published page into the shape the panel draws.
+ *
+ * The device sends the port and the token whatever its tunnel says — the port is its configuration and the token is
+ * the process's — so only `state` decides whether there is an address. Handing out the rest during an outage would
+ * put a link and a copy button in front of a port nothing answers on, which is exactly the dead end this feature
+ * exists to remove.
+ */
 function pageOf(page: PageAccess): DevicePage {
-  const url = page.port === undefined || page.token === undefined
+  const url = page.state !== 'connected' || page.port === undefined || page.token === undefined
     ? undefined : `http://127.0.0.1:${page.port}/?token=${page.token}`
   // Only a page the tunnel says is up can be missing its token: a device that publishes nothing has none by design,
   // and a tunnel that failed says so itself — blaming a token there would point at the wrong machine.

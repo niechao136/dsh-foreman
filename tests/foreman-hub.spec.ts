@@ -279,6 +279,21 @@ it('remembers where a device publishes its page, and forgets it when the device 
   b.send(JSON.stringify(hello('laptop', 'tok', { page: { state: 'connected', port: 13100, token: 'ab_-12' } })))
   await vi.waitFor(() => expect(hub.online()).toEqual(['laptop']))
   expect(hub.snapshot()[0]!.page).toEqual({ state: 'connected', port: 13100, token: 'ab_-12' })
+  // The token behind it dies with the process, so a disconnected device must not leave an address behind.
+  b.close()
+  await vi.waitFor(() => expect(hub.snapshot()).toEqual([]))
+})
+
+it('forgets a page a device stops reporting, rather than keeping the last one it saw', async () => {
+  const hub = new Hub({ devices: devices(() => true), onFrame: vi.fn() })
+  const { a, b } = memoryChannel()
+  hub.attach('laptop', a)
+  b.send(JSON.stringify(hello('laptop', 'tok', { page: { state: 'connected', port: 13100, token: 'ab_-12' } })))
+  await vi.waitFor(() => expect(hub.snapshot()[0]?.page?.token).toBe('ab_-12'))
+  // A device that downgrades, or one whose page field we can no longer read, overwrites with nothing. Keeping the
+  // old address here would show a link for a token that has already been replaced.
+  b.send(JSON.stringify({ v: 1, type: 'heartbeat', frameId: 'hb1', deviceId: 'laptop', running: 0 }))
+  await vi.waitFor(() => expect(hub.snapshot()[0]!.page).toBeUndefined())
 })
 
 it('keeps the page fresh across heartbeats, and drops one it cannot read', async () => {

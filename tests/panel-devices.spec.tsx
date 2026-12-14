@@ -18,8 +18,14 @@ it('explains a device whose page is not reachable instead of showing a link that
     online: [{ id: 'd', running: 0, page }] }).rows[0]!.page
   expect(row({ state: 'off' })).toEqual({ state: 'off', tokenMissing: false })
   expect(row({ state: 'failed' })).toEqual({ state: 'failed', tokenMissing: false })
+  expect(row({ state: 'connecting' })).toEqual({ state: 'connecting', tokenMissing: false })
   expect(row({ state: 'connected', port: 13100 })).toEqual({ state: 'connected', tokenMissing: true })
   expect(row({ state: 'connected', token: 'ab_-12' })).toEqual({ state: 'connected', tokenMissing: false })
+  // The dangerous shapes: a real device sends port and token whatever the tunnel says, because the port is its
+  // configuration and the token is the process's. Only `connected` may become a link.
+  for (const state of ['off', 'connecting', 'failed'] as const) {
+    expect(row({ state, port: 13100, token: 'ab_-12' })).toEqual({ state, tokenMissing: false })
+  }
   // A device that never reported a page (0.7.1 and older) shows no page line at all.
   expect(devicesView({ devices: [{ id: 'old', name: 'O', labels: [], roots: [], tokenHash: 'h' }], online: ['old'] }).rows[0]!.page).toBeUndefined()
 })
@@ -193,4 +199,13 @@ it('leaves a device that reports no page alone', async () => {
     totals: { devices: 1, online: 1, revoked: 0, running: 0 } }
   await openDevices()
   expect(all('[data-device-page]').length).toBe(0)
+})
+
+it('does not blame the tunnel when the tunnel is up but the device reported no port', async () => {
+  server.devices = { rows: [{ id: 'srv-01', name: '新加坡机', labels: [], projects: [], online: true, revoked: false, running: 0,
+    page: { state: 'connected', tokenMissing: false } }],
+  totals: { devices: 1, online: 1, revoked: 0, running: 0 } }
+  await openDevices()
+  expect(text()).toContain(zh.devicePageNoPort)
+  expect(text()).not.toContain(zh.devicePageTunnel)
 })

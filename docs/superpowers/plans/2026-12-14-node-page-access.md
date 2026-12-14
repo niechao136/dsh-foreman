@@ -424,6 +424,10 @@ it('explains a device whose page is not reachable instead of showing a link that
   expect(row({ state: 'failed' })).toEqual({ state: 'failed', tokenMissing: false })
   expect(row({ state: 'connected', port: 13100 })).toEqual({ state: 'connected', tokenMissing: true })
   expect(row({ state: 'connected', token: 'ab_-12' })).toEqual({ state: 'connected', tokenMissing: false })
+  // The shapes that matter: a real device sends port and token whatever the tunnel says, so none of these may link.
+  for (const state of ['off', 'connecting', 'failed'] as const) {
+    expect(row({ state, port: 13100, token: 'ab_-12' })).toEqual({ state, tokenMissing: false })
+  }
   // 没上报过 page 的设备（0.7.1 及以前）不显示这一行。
   expect(devicesView({ devices: [{ id: 'old', name: 'O', labels: [], roots: [], tokenHash: 'h' }], online: ['old'] }).rows[0]!.page).toBeUndefined()
 })
@@ -452,10 +456,18 @@ export interface DevicePage {
   tokenMissing: boolean
 }
 
-/** Builds the page line. The address is assembled here, not by the device, so nothing off the wire is trusted as a URL. */
+/**
+ * Builds the page line. The address is assembled here, not by the device, so nothing off the wire is trusted as a URL.
+ *
+ * Only `connected` may become a link: a device sends its port and token whatever the tunnel says (the port is its
+ * configuration, the token the process's), so gating on those instead of on `state` would show a dialable address
+ * during an outage — the dead end this feature exists to remove.
+ */
 function pageOf(page: PageAccess): DevicePage {
-  if (page.port === undefined || page.token === undefined) return { state: page.state, tokenMissing: page.token === undefined }
-  return { state: page.state, url: `http://127.0.0.1:${page.port}/?token=${page.token}`, tokenMissing: false }
+  const url = page.state !== 'connected' || page.port === undefined || page.token === undefined
+    ? undefined : `http://127.0.0.1:${page.port}/?token=${page.token}`
+  const tokenMissing = url === undefined && page.token === undefined && page.state === 'connected'
+  return { state: page.state, ...(url === undefined ? {} : { url }), tokenMissing }
 }
 ```
 

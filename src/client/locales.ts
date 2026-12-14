@@ -623,6 +623,7 @@ const TEXT = {
   devicePageOff: ['本机页面未发布到枢纽', 'This machine does not publish its page to the hub'],
   devicePageTunnel: ['已发布，隧道未连上', 'Published, but the tunnel is not up'],
   devicePageNoToken: ['已发布，但这台设备没有令牌', 'Published, but this build has no token'],
+  devicePageNoPort: ['已发布，但这台设备没报端口', 'Published, but the device reported no port'],
   copyPageAddress: ['复制地址', 'Copy address'],
   deviceEdit: ['编辑', 'Edit'],
   deviceEditHint: ['改显示名、标签和能接的项目。id 和令牌不在这里改：id 已经写在那台机器的配置里，换令牌要先把新令牌给它。',

@@ -158,12 +158,20 @@ uid: 350090467488811, credits: 141.978, ok: true
    用 `curl https://registry.npmjs.org/<pkg>` 轮询 `versions` 字段确认，别以为发失败了。
    这个 `0.0.0-stage` **留着删不掉**（见上一节），所以发版前就要接受它会永久留在版本列表里。
 3. **pnpm 的 `minimumReleaseAge` 策略会拦住刚发布的版本**。
-   本机 WSL 里踩到过：`ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`。
-   `pnpm install` 时加 `--config.minimumReleaseAge=0` 即可，**不要**为了它往仓库里提交
-   `pnpm-workspace.yaml`（那只在本机成立）。
-4. **这台机器没有 npm 登录态**（`~/.npmrc` 只有镜像 registry）。
-   发布用的是 `npm publish --//registry.npmjs.org/:_authToken=...`，token 不落盘。
-   下次发版前先确认 token 还有效：`curl -H "Authorization: Bearer $TOKEN" https://registry.npmjs.org/-/whoami`。
+   踩到过 `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`（不只是超时，也会因为 24 小时内发布而拒绝）。
+   两种办法：临时 `pnpm install --config.minimumReleaseAge=0`；或者把版本加进
+   `pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude`。**本仓库已经从 device 0.4.0 起逐版本列名**，
+   因为枢纽 pin 的是与它同批发布的 device 包，不加就装不上。发完记得补那一行并一起提交。
+4. **npm 登录 token 在 `~/npm-token.txt`**（单行 `npm_...`），`~/.npmrc` 里没有登录态。
+   发布时临时写一份 npmrc 再删掉，token 不落进仓库：
+
+   ```bash
+   umask 077
+   printf '//registry.npmjs.org/:_authToken=%s\n' "$(tr -d '\r\n' < ~/npm-token.txt)" > /tmp/npmrc
+   npm whoami --userconfig=/tmp/npmrc          # 先确认没失效
+   npm publish --userconfig=/tmp/npmrc
+   rm -f /tmp/npmrc
+   ```
 
 ## 三、环境怎么跑（重要，踩过坑）
 

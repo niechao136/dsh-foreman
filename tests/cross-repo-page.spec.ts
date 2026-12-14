@@ -38,3 +38,33 @@ it('a hello built by the device package becomes the panel address with no glue b
   expect(view.rows[0]!.page).toEqual({ state: 'connected', url: 'http://127.0.0.1:13100/?token=ab_-12', tokenMissing: false })
   client.stop()
 })
+
+it('turns a down tunnel into a reason, never into an address, even though the device still sends port and token', async () => {
+  const sent: string[] = []
+  const handlers = new Map<string, (event?: unknown) => void>()
+  const socket = {
+    readyState: 0,
+    send: (text: string) => { sent.push(text) },
+    close: () => {},
+    addEventListener: ((type: string, listener: (event?: unknown) => void) => { handlers.set(type, listener) }) as never,
+  }
+  const client = new NodeClient({
+    url: 'ws://hub.example', deviceId: 'laptop', token: 'device-registration-token', version: '0.8.0',
+    roots: () => [], running: () => [], onFrame: () => {}, connect: () => socket as never,
+    page: () => ({ state: 'failed', port: 13100, token: 'ab_-12' }),
+  })
+  client.start()
+  socket.readyState = 1
+  handlers.get('open')?.()
+
+  const hub = new Hub({ devices: { verify: () => true, get: () => ({ id: 'laptop', name: 'L', labels: [], roots: [], tokenHash: 'h' }),
+    seen: vi.fn(), list: () => [] } as never, onFrame: vi.fn() })
+  const { a, b } = memoryChannel()
+  hub.attach('laptop', a)
+  b.send(sent[0]!)
+  await vi.waitFor(() => expect(hub.online()).toEqual(['laptop']))
+
+  const view = devicesView({ devices: [{ id: 'laptop', name: 'L', labels: [], roots: [], tokenHash: 'h' }], online: hub.snapshot() })
+  expect(view.rows[0]!.page).toEqual({ state: 'failed', tokenMissing: false })
+  client.stop()
+})

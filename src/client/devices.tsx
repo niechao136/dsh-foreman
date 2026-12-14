@@ -119,8 +119,12 @@ function DeviceLine({ row, onRevoke, onRotate, onEdit, onDelete }: {
  * The hub decides which of the three it is (see `DevicePage`); the panel only finds the words for it.
  */
 function pageReason(page: DevicePage, t: T): string {
+  if (page.state === 'off') return t('devicePageOff')
   if (page.tokenMissing) return t('devicePageNoToken')
-  return page.state === 'off' ? t('devicePageOff') : t('devicePageTunnel')
+  // The tunnel is up but there is no address anyway: the device never told the hub which port to dial. Rare, and
+  // saying "the tunnel is not up" here would send someone to check the wrong machine.
+  if (page.state === 'connected') return t('devicePageNoPort')
+  return t('devicePageTunnel')
 }
 
 /** One row being filled in: the project's logical name and the path it maps to on that machine. */

@@ -1,10 +1,10 @@
 /** Devices settings group: which machines may take work, whether each is online, and what it is running. */
 import { Fragment, useState } from 'react'
-import type { DeviceRow } from '../app/views/devices.ts'
+import type { DevicePage, DeviceRow } from '../app/views/devices.ts'
 import { usePoll } from './api.ts'
 import { Button, Dot, Icon, Input } from './controls.tsx'
 import { usePanel } from './provider.tsx'
-import { errorText } from './text.ts'
+import { errorText, type T } from './text.ts'
 import { Field, FieldGrid } from './settings-kit.tsx'
 import { Card, Empty, ErrorLine, Hint, KeyValues, ListSection, PageHead, Section, StatCard, When } from './widgets.tsx'
 
@@ -66,7 +66,7 @@ function DeviceLine({ row, onRevoke, onRotate, onEdit, onDelete }: {
   row: DeviceRow; onRevoke: () => Promise<void>; onRotate: () => Promise<void>
   onEdit: () => void; onDelete: () => Promise<void>
 }) {
-  const { t } = usePanel()
+  const { t, notify } = usePanel()
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const tone = row.revoked ? 'idle' : row.online ? 'done' : 'warning'
@@ -85,6 +85,16 @@ function DeviceLine({ row, onRevoke, onRotate, onEdit, onDelete }: {
         {row.labels.length > 0 && <span>{row.labels.join(t('listSeparator'))}</span>}
         {row.lastSeenAt && <span>{t('deviceLastSeen')} <When at={row.lastSeenAt} /></span>}
       </div>
+      {row.page !== undefined && <div className="dt-row-meta" data-device-page={row.page.state}>
+        {row.page.url === undefined
+          ? <span>{pageReason(row.page, t)}</span>
+          : <>
+            <span>{t('devicePage')}</span>
+            <a className="dt-mono" href={row.page.url} target="_blank" rel="noreferrer">{row.page.url}</a>
+            <Button variant="outline" size="sm" icon={<Icon name="copy" />} data-copy-page
+              onClick={() => { void copyText(row.page!.url!, notify, t('copied'), t('copyFailed')) }}>{t('copyPageAddress')}</Button>
+          </>}
+      </div>}
     </div>
     <div className="dt-row-actions">
       {/* Editing the projects is what makes a device able to take work; it is offered whether or not it is revoked. */}
@@ -101,6 +111,16 @@ function DeviceLine({ row, onRevoke, onRotate, onEdit, onDelete }: {
         : <Button variant="ghost" size="sm" onClick={() => setDeleting(true)}>{t('deviceDelete')}</Button>}
     </div>
   </li>
+}
+
+/**
+ * Why a device's page has no address: not published, tunnel not up, or nothing to put in the address.
+ *
+ * The hub decides which of the three it is (see `DevicePage`); the panel only finds the words for it.
+ */
+function pageReason(page: DevicePage, t: T): string {
+  if (page.tokenMissing) return t('devicePageNoToken')
+  return page.state === 'off' ? t('devicePageOff') : t('devicePageTunnel')
 }
 
 /** One row being filled in: the project's logical name and the path it maps to on that machine. */

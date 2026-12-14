@@ -169,3 +169,28 @@ it('says the copy failed rather than going silent when the page is not a secure 
   await click(all('[data-copy-token]')[0]!)
   expect(text()).toContain(zh.copyFailed)
 })
+
+it('shows the published page address, ready to copy', async () => {
+  server.devices = { rows: [{ id: 'srv-01', name: '新加坡机', labels: [], projects: [], online: true, revoked: false, running: 1,
+    page: { state: 'connected', url: 'http://127.0.0.1:13100/?token=ab_-12', tokenMissing: false } }],
+  totals: { devices: 1, online: 1, revoked: 0, running: 1 } }
+  await openDevices()
+  expect(text()).toContain('http://127.0.0.1:13100/?token=ab_-12')
+  expect(all('[data-copy-page]').length).toBe(1)
+})
+
+it('says why there is no address instead of showing a link that cannot open', async () => {
+  server.devices = { rows: [{ id: 'srv-01', name: '新加坡机', labels: [], projects: [], online: true, revoked: false, running: 0,
+    page: { state: 'off', tokenMissing: false } }],
+  totals: { devices: 1, online: 1, revoked: 0, running: 0 } }
+  await openDevices()
+  expect(text()).toContain(zh.devicePageOff)
+  expect(all('[data-copy-page]').length).toBe(0)
+})
+
+it('leaves a device that reports no page alone', async () => {
+  server.devices = { rows: [{ id: 'old', name: '旧机器', labels: [], projects: [], online: true, revoked: false, running: 0 }],
+    totals: { devices: 1, online: 1, revoked: 0, running: 0 } }
+  await openDevices()
+  expect(all('[data-device-page]').length).toBe(0)
+})

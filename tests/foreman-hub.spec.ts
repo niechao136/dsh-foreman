@@ -271,3 +271,27 @@ it('still refuses a declared root that contradicts a registered one', async () =
   b.send(JSON.stringify(hello('pc', 'tok', { roots: [{ project: 'shop', path: 'D:\\other' }] })))
   await vi.waitFor(() => expect(hub.online()).toEqual([]))
 })
+
+it('remembers where a device publishes its page, and forgets it when the device goes away', async () => {
+  const hub = new Hub({ devices: devices(() => true), onFrame: vi.fn() })
+  const { a, b } = memoryChannel()
+  hub.attach('laptop', a)
+  b.send(JSON.stringify(hello('laptop', 'tok', { page: { state: 'connected', port: 13100, token: 'ab_-12' } })))
+  await vi.waitFor(() => expect(hub.online()).toEqual(['laptop']))
+  expect(hub.snapshot()[0]!.page).toEqual({ state: 'connected', port: 13100, token: 'ab_-12' })
+})
+
+it('keeps the page fresh across heartbeats, and drops one it cannot read', async () => {
+  const hub = new Hub({ devices: devices(() => true), onFrame: vi.fn() })
+  const { a, b } = memoryChannel()
+  hub.attach('laptop', a)
+  b.send(JSON.stringify(hello('laptop', 'tok')))
+  await vi.waitFor(() => expect(hub.online()).toEqual(['laptop']))
+  b.send(JSON.stringify({ v: 1, type: 'heartbeat', frameId: 'hb1', deviceId: 'laptop', running: 0,
+    page: { state: 'connected', port: 13100, token: 'newtoken1' } }))
+  await vi.waitFor(() => expect(hub.snapshot()[0]!.page?.token).toBe('newtoken1'))
+  // A port that is not a port drops the whole page: half a page is a link somebody would dial.
+  b.send(JSON.stringify({ v: 1, type: 'heartbeat', frameId: 'hb2', deviceId: 'laptop', running: 0,
+    page: { state: 'connected', port: 0 } }))
+  await vi.waitFor(() => expect(hub.snapshot()[0]!.page).toBeUndefined())
+})

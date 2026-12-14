@@ -8,7 +8,8 @@
  * Nothing in this file writes the ledger. Frames that carry facts about work are handed to `onFrame`, which the
  * runtime maps onto the Engine; a hub that changed tickets itself would be a second writer, which the design forbids.
  */
-import { FrameDedupe, FrameError, FOREMAN_PROTOCOL_VERSION, encodeFrame, parseFrame, type Capability, type Frame, type Root } from './protocol.ts'
+import { FrameDedupe, FrameError, FOREMAN_PROTOCOL_VERSION, encodeFrame, parseFrame, readPageAccess, type Capability, type Frame,
+  type PageAccess, type Root } from './protocol.ts'
 import type { DeviceRecord } from './devices.ts'
 import type { Online } from './selector.ts'
 
@@ -79,6 +80,13 @@ interface Connection {
   lastSeenAt: string
   /** What this device announced it can do beyond the baseline; empty for a device older than capabilities. */
   capabilities: Capability[]
+  /**
+   * Where this device publishes its own page, as the last liveness frame said it.
+   *
+   * Held only in memory, and overwritten by every hello and heartbeat: the token behind it is minted per process, so a
+   * remembered value would outlive the address it opens. Absent means "nothing readable on the wire", not "unchanged".
+   */
+  page?: PageAccess
   readonly dedupe: FrameDedupe
 }
 
@@ -161,7 +169,8 @@ export class Hub {
   /** Every handshook device with its load and last sign of life — what the selector ranks. */
   snapshot(): Online[] {
     return [...this.connections].filter(([, connection]) => connection.handshook)
-      .map(([id, connection]) => ({ id, running: this.running(id), lastSeenAt: connection.lastSeenAt }))
+      .map(([id, connection]) => ({ id, running: this.running(id), lastSeenAt: connection.lastSeenAt,
+        ...(connection.page === undefined ? {} : { page: connection.page }) }))
   }
 
   /** How many assignments a device reports running; zero for one that is not connected. */
@@ -226,7 +235,9 @@ export class Hub {
       return
     }
     connection.lastSeenAt = this.now()
-    if (frame.type === 'heartbeat') connection.runningCount = countOf(frame.running)
+    // Re-read on both liveness frames, and overwrite even when it reads as nothing: a tunnel that just dropped, or a
+    // device that restarted with a new token, is a fact the panel must stop showing the old address for.
+    if (frame.type === 'heartbeat') { connection.runningCount = countOf(frame.running); connection.page = readPageAccess(frame.page) }
     if (frame.type === 'hello') { connection.running = [...frame.running]; connection.runningCount = frame.running.length }
     this.devices.seen(deviceId, connection.lastSeenAt)
     this.onFrame(deviceId, frame)
@@ -260,6 +271,7 @@ export class Hub {
     // then simply skipped rather than the connection being refused: a laptop that sat switched off must not come back
     // to a hub it can never talk to again.
     connection.capabilities = [...(frame.capabilities ?? [])]
+    connection.page = readPageAccess(frame.page)
     connection.running = [...frame.running]
     connection.runningCount = connection.running.length
     connection.lastSeenAt = this.now()

@@ -8,12 +8,18 @@
  */
 import type { AssignmentTarget } from '../core/model.ts'
 import type { DeviceRecord } from './devices.ts'
+import type { PageAccess } from './protocol.ts'
 
 /** A device that is connected right now, with how much it is already doing. */
 export interface Online {
   id: string
   running: number
   lastSeenAt?: string
+  /**
+   * Where this device publishes its own page, when it said so on its last liveness frame and the hub could read it.
+   * Passed through untouched: choosing a device does not depend on it, and the panel is the only reader.
+   */
+  page?: PageAccess
 }
 
 /**

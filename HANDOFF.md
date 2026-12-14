@@ -160,8 +160,9 @@ uid: 350090467488811, credits: 141.978, ok: true
 3. **pnpm 的 `minimumReleaseAge` 策略会拦住刚发布的版本**。
    踩到过 `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION`（不只是超时，也会因为 24 小时内发布而拒绝）。
    两种办法：临时 `pnpm install --config.minimumReleaseAge=0`；或者把版本加进
-   `pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude`。**本仓库已经从 device 0.4.0 起逐版本列名**，
-   因为枢纽 pin 的是与它同批发布的 device 包，不加就装不上。发完记得补那一行并一起提交。
+   `pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude`。**枢纽 pin 的是与它同批发布的 device 包，不加就装不上**，
+   所以发完 device 就把那个版本加进去、和升 pin 的改动一起提交（0.6.1、0.7.1、0.8.0 都是这么做的；
+   早年的 0.5.0/0.6.0 没列过，不必回头补）。
 4. **npm 登录 token 在 `~/npm-token.txt`**（单行 `npm_...`），`~/.npmrc` 里没有登录态。
    发布时临时写一份 npmrc 再删掉，token 不落进仓库：
 

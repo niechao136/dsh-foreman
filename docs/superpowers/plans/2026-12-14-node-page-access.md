@@ -499,6 +499,7 @@ cd /home/niechao/dsh-foreman && pnpm vitest run tests/panel-devices.spec.tsx && 
   devicePageOff: ['本机页面未发布到枢纽', 'This machine does not publish its page to the hub'],
   devicePageTunnel: ['已发布，隧道未连上', 'Published, but the tunnel is not up'],
   devicePageNoToken: ['已发布，但这台设备没有令牌', 'Published, but this build has no token'],
+  devicePageNoPort: ['已发布，但这台设备没报端口', 'Published, but the device reported no port'],
   copyPageAddress: ['复制地址', 'Copy address'],
 ```
 
@@ -551,8 +552,12 @@ it('says why there is no address instead of showing a dead link', async () => {
 ```ts
 /** Why a device's page line has no link: not published, tunnel not up, or nothing to put in the address. */
 function pageReason(page: DevicePage, t: T): string {
+  if (page.state === 'off') return t('devicePageOff')
   if (page.tokenMissing) return t('devicePageNoToken')
-  return page.state === 'off' ? t('devicePageOff') : t('devicePageTunnel')
+  // The tunnel is up but there is no address anyway: the device never said which port to dial. Rare, and saying
+  // "the tunnel is not up" here would send someone to check the wrong machine.
+  if (page.state === 'connected') return t('devicePageNoPort')
+  return t('devicePageTunnel')
 }
 ```
 

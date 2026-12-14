@@ -6,6 +6,25 @@ import { zh } from '../src/client/locales.ts'
 import { usePanel, mount, all, click, type, text, field } from './fixtures/panel.tsx'
 import { server } from './fixtures/panel-server.ts'
 
+it('turns a published page into the address a browser on the hub would dial', () => {
+  const view = devicesView({ devices: [{ id: 'srv-01', name: 'S', labels: [], roots: [], tokenHash: 'h' }],
+    online: [{ id: 'srv-01', running: 0, page: { state: 'connected', port: 13100, token: 'ab_-12' } }] })
+  expect(view.rows[0]!.page).toEqual({ state: 'connected', url: 'http://127.0.0.1:13100/?token=ab_-12', tokenMissing: false })
+})
+
+it('explains a device whose page is not reachable instead of showing a link that cannot open', () => {
+  const row = (page: { state: 'off' | 'connecting' | 'connected' | 'failed'; port?: number; token?: string }) => devicesView({
+    devices: [{ id: 'd', name: 'D', labels: [], roots: [], tokenHash: 'h' }],
+    online: [{ id: 'd', running: 0, page }] }).rows[0]!.page
+  expect(row({ state: 'off' })).toEqual({ state: 'off', tokenMissing: false })
+  expect(row({ state: 'failed' })).toEqual({ state: 'failed', tokenMissing: false })
+  expect(row({ state: 'connected', port: 13100 })).toEqual({ state: 'connected', tokenMissing: true })
+  expect(row({ state: 'connected', token: 'ab_-12' })).toEqual({ state: 'connected', tokenMissing: false })
+  // A device that never reported a page (0.7.1 and older) shows no page line at all.
+  expect(devicesView({ devices: [{ id: 'old', name: 'O', labels: [], roots: [], tokenHash: 'h' }], online: ['old'] }).rows[0]!.page).toBeUndefined()
+})
+
+
 it('marks which devices are online and which are revoked', () => {
   const view = devicesView({ online: ['laptop'],
     devices: [{ id: 'laptop', name: '笔记本', labels: [], roots: [], tokenHash: 'h' },

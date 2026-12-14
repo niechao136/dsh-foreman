@@ -7,6 +7,7 @@
  * which device can take which job.
  */
 import type { DeviceRecord } from '../../foreman/devices.ts'
+import type { PageAccess } from '../../foreman/protocol.ts'
 import type { Online } from '../../foreman/selector.ts'
 
 /** One row of the device list. */
@@ -20,6 +21,21 @@ export interface DeviceRow {
   revoked: boolean
   running: number
   lastSeenAt?: string
+  /** The address a browser on the hub would dial for this device's own page; absent when there is nothing to open. */
+  page?: DevicePage
+}
+
+/**
+ * One "page" line on the panel: the published address, or why there is none.
+ *
+ * `url` is built here rather than carried in from the wire: the device reports a port and a token, so the hub never
+ * has to trust a string as a link. `tokenMissing` separates "the tunnel is down" from "the page is up but this build
+ * has no way in" — the second is a fault a person can act on, and it would be lost if both were just "no url".
+ */
+export interface DevicePage {
+  state: PageAccess['state']
+  url?: string
+  tokenMissing: boolean
 }
 
 export interface DevicesView {
@@ -50,6 +66,7 @@ export function devicesView(input: { devices: readonly DeviceRecord[]; online: r
       online: session !== undefined && device.revokedAt === undefined,
       revoked: device.revokedAt !== undefined,
       running: session?.running ?? 0,
+      ...(session?.page === undefined ? {} : { page: pageOf(session.page) }),
       ...(session?.lastSeenAt ?? device.lastSeenAt) === undefined
         ? {} : { lastSeenAt: session?.lastSeenAt ?? device.lastSeenAt },
     }
@@ -59,4 +76,14 @@ export function devicesView(input: { devices: readonly DeviceRecord[]; online: r
     totals: { devices: rows.length, online: rows.filter(row => row.online).length,
       revoked: rows.filter(row => row.revoked).length, running: rows.reduce((sum, row) => sum + row.running, 0) },
   }
+}
+
+/** Reads one published page into the shape the panel draws. */
+function pageOf(page: PageAccess): DevicePage {
+  const url = page.port === undefined || page.token === undefined
+    ? undefined : `http://127.0.0.1:${page.port}/?token=${page.token}`
+  // Only a page the tunnel says is up can be missing its token: a device that publishes nothing has none by design,
+  // and a tunnel that failed says so itself — blaming a token there would point at the wrong machine.
+  const tokenMissing = url === undefined && page.token === undefined && page.state === 'connected'
+  return { state: page.state, ...(url === undefined ? {} : { url }), tokenMissing }
 }

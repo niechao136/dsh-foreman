@@ -1,3 +1,21 @@
+## 0.11.0 — 2026-12-17
+
+### 修复：DSH 0.3.0 下无法安装、启动后部分能力失效
+
+DSH 0.3.0 变了三处本插件依赖的东西，其中两处会让插件装不上或一打开就报错：
+
+- **版本门**：`engines.dsh` 原写 `^0.2.1-alpha.2`，0.3.0 被直接拒绝安装。改为 `>=0.2.1-alpha.2 <0.4.0`，
+  同时放宽所有 `@deepseek-ai/dsh*` peer 范围。
+- **模型目录搬家**：`sessionController.modelCatalog()` 在 0.3.0 移到
+  `ctx.modelController.catalog()`（models Remote namespace）。新增 `src/app/compat.ts` 在运行时先试新入口、
+  再退回旧入口，两代 DSH 用同一份构建。
+- **会话转录入口**：0.3.0 移除了 `sessionController.inspect()`，改为按 `events()` 向后翻页读取。
+  兼容层用 `events()` 拼回同样的、从旧到新的事件序列；0.2 仍走 `inspect()`。
+- 配置表单快照不再带 `mode` 字段：只读判断改看 `writable`，不可用状态由 `status: 'unavailable'` 表达。
+- `webServer.port` 类型变为可选：缺少端口时按不匹配任何来源处理，不会误放行。
+
+测试补了 `tests/compat.spec.ts` 覆盖新旧两条读取路径。设备插件依赖升到 `dsh-foreman-node@0.9.0`。
+
 ## 0.10.0 — 2026-12-14
 
 ### 新增：设备面板显示它已发布页面的地址

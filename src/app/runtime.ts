@@ -2,6 +2,8 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SessionId } from '@deepseek-ai/dsh-session'
+import type {} from '@deepseek-ai/dsh-api-settings-controller'
+import { modelCatalogOf } from './compat.ts'
 import type {} from '@deepseek-ai/dsh-api-session-controller'
 import type {} from '@deepseek-ai/dsh-session-persistence'
 import type {} from '@deepseek-ai/dsh-workspace'
@@ -875,7 +877,7 @@ export class Runtime extends Service implements SourceHost {
       get setupProblem() { return setup.problem }, get sourceProblems() { return setup.problems },
       configured: () => setup.configured(), links: () => runtime.links(), ticketEnvironment: ticket => runtime.ticketEnvironment(ticket),
       checkSetup: () => { setup.check() }, cliCandidates: (id: string) => setup.cliCandidates(id),
-      requestPass: () => { passes.request() }, models: () => this.ctx.sessionController.modelCatalog(),
+      requestPass: () => { passes.request() }, models: () => modelCatalogOf(this.ctx),
       devices: () => runtime.devices.list(), onlineDevices: () => runtime.hub?.snapshot() ?? [],
       /** 登记一台设备并铸一枚令牌；和 `scripts/add-device.mjs` 走同一个 `Devices.add`。 */
       addDevice: input => { const { device, token } = runtime.devices.add(input); return { id: device.id, token } },

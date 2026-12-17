@@ -9,3 +9,4 @@ minimumReleaseAgeExclude:
   - dsh-foreman-node@0.6.1
   - dsh-foreman-node@0.7.1
   - dsh-foreman-node@0.8.0
+  - dsh-foreman-node@0.9.0

@@ -1,23 +1,33 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import { agentEvents, installModelSelection, type Agent, type ModelSelection, type ModelSelectionRef } from '@deepseek-ai/dsh-agent'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { agentEvents, type Agent, type ModelSelection } from '@deepseek-ai/dsh-agent'
+import { createSession } from './session-fixture.ts'
 import { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import { initializeRoleModel } from '../src/app/role-models.ts'
 const contexts: Context[] = []
 afterEach(async () => { await Promise.all(contexts.splice(0).map(ctx => ctx.fiber.dispose())); vi.restoreAllMocks() })
 async function fixture() {
-  const ctx = new Context(); contexts.push(ctx); await ctx.plugin(SystemPrompt)
+  const ctx = new Context(); contexts.push(ctx)
+  // 0.3's SystemPrompt registers its admission projection during init; the fixture has no projection registry.
+  ctx.reflect.provide('sessionProjections', { register: async () => () => {} })
+  await ctx.plugin(SystemPrompt)
   const resolve = vi.fn(async value => value)
   const flush = vi.fn(async () => {})
   ctx.reflect.provide('llm', { resolveCallConfig: resolve })
   ctx.reflect.provide('sessionPersistence', { flush })
-  const session = Session.create(SessionId('role-model'))
-  const agent = { ctx, session } as Agent
-  const host: ModelSelectionRef = { get current() { return session.requestHeader()?.config ?? { provider: 'host', model: 'default', reasoningEffort: ReasoningEffortId('high') } }, assembled: undefined }
-  installModelSelection(ctx, host)
-  const request = () => agentEvents(ctx, agent).waterfall('agent/request', { turn: 1, step: 1, signal: new AbortController().signal }, async () => ({ provider: 'seed', model: 'seed' }))
+  const session = createSession('role-model')
+  const agent = { id: session.id, ctx, session } as unknown as Agent
+  // What this DSH build would route with when none of the role-model machinery applies: the host's current choice.
+  // 0.3 dropped the old `installModelSelection(ctx, ref)` seam, so the fixture plays that fallback itself.
+  const host = { current: { provider: 'host', model: 'default', reasoningEffort: ReasoningEffortId('high') } as ModelSelection }
+  // What the host would route with once a request header has been persisted: that header's config, before that the
+  // host's current choice. Read from the log rather than `requestHeader()` for the same reason the plugin does.
+  const durableHeader = (): ModelSelection | undefined => {
+    const event = [...session.snapshotEvents()].reverse().find(entry => entry.type === 'request/header')
+    return event === undefined ? undefined : (event.data as { header: { config: ModelSelection } }).header.config
+  }
+  const request = () => agentEvents(ctx, agent).waterfall('agent/request', { turn: 1, step: 1, signal: new AbortController().signal }, async () => durableHeader() ?? host.current)
   const record = (selection: ModelSelection) => { const event = session.append('request/header', { header: { config: selection }, reason: 'initial' }); ctx.emit('session/event', session, event) }
   return { ctx, agent, host, resolve, flush, request, record }
 }

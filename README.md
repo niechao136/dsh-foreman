@@ -32,6 +32,9 @@
 dsh plugin --profile loop add dsh-foreman
 ```
 
+支持 DSH `>=0.2.1-alpha.2 <0.4.0`：模型目录、会话转录这些在 0.3 搬了家的入口在运行时双路探测，同一份构建
+同时跑 0.2 和 0.3。
+
 `dsh-foreman` 是 **bundle**：安装后自动向 profile 的 `cordis.patch.yml` 追加插件行，
 不需要你手写配置。完整步骤（独立 `DSH_HOME`、独立端口、systemd 托管）见
 [独立实例 runbook](docs/deploy-loop-instance.md)；已经有一个实例要搬家见[迁机](docs/migration.md)。
